@@ -396,6 +396,16 @@ export class BoardApi {
   }
 
   /**
+   * returns the winner of a finished game, or undefined if the game is a draw or not over
+   * @returns 'white', 'black' or undefined
+   */
+  getWinner(): Color | undefined {
+    const winner = this.game.winner();
+    if (winner === undefined) return undefined;
+    return winner === Player.PLAYER_1 ? 'white' : 'black';
+  }
+
+  /**
    * returns the color of a given square
    */
   /*
