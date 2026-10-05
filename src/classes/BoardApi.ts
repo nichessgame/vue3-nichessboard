@@ -4,6 +4,8 @@ import {
   keyToSquareIndex,
   squareIndexToKey,
   fullRerender,
+  gamePieces,
+  renderAction,
 } from '@/helper/Board';
 import { defaultBoardConfig } from '@/helper/DefaultConfig';
 import type { BrushColor, DrawShape } from '@/typings/BoardAPI';
@@ -276,9 +278,12 @@ export class BoardApi {
       const dstIdx: number = keyToSquareIndex(move.to);
       const dstPiece: Piece = this.game.pieceBySquare(dstIdx);
       const attack: boolean = dstPiece.type !== PieceType.NO_PIECE;
+      const before = gamePieces(this.game);
       this.game.makeAction(srcIdx, dstIdx);
-      this.board.move(move.from, move.to);
-      fullRerender(this.board, this.game);
+      renderAction(this.board, before, gamePieces(this.game), [
+        move.from,
+        move.to,
+      ]);
       if (emitEvent) {
         const moveEvent: MoveEvent = {
           from: move.from,

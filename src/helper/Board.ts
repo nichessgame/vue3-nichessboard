@@ -1,5 +1,5 @@
 import type { Move, Piece } from 'chess.js';
-import type { Color, Key } from 'nichessground/types';
+import type { Color, Key, Pieces, PiecesDiff } from 'nichessground/types';
 import type { Threat } from '@/typings/Chessboard';
 import type { Api } from 'nichessground/api';
 import {
@@ -165,50 +165,76 @@ function nichessTypeToColor(pt: PieceType): string {
   }
 }
 
+// The board's pieces for the game's current position.
+export function gamePieces(nichess: NichessApi): Pieces {
+  const pieces: Pieces = new Map();
+  const players = [nichess.currentPlayer(), 1 - nichess.currentPlayer()];
+  for (const player of players) {
+    for (const cp of nichess.allPiecesByPlayer(player)) {
+      if (cp.healthPoints <= 0) continue;
+      pieces.set(squareIndexToKey(cp.squareIndex), {
+        role: nichessTypeToRole(cp.type),
+        color: nichessTypeToColor(cp.type),
+        healthPoints: cp.healthPoints,
+        abilityPoints: pieceTypeToAbilityPoints(cp.type),
+      });
+    }
+  }
+  return pieces;
+}
+
 export function fullRerender(cg: Api, nichess: NichessApi): void {
-  const pieceDiff = new Map();
+  setAllPieces(cg, gamePieces(nichess));
+}
+
+/**
+ * Shows a Nichess action on the board by animating from the position before
+ * it to the position after it. Unlike a chess move, the piece on the origin
+ * square may stop short of the destination, stay where it is, or throw another
+ * piece, so chessground's move() would animate the wrong thing.
+ */
+export function renderAction(
+  cg: Api,
+  before: Pieces,
+  after: Pieces,
+  lastMove: Key[]
+): void {
+  // A move made on the board by the user has already been applied the chess
+  // way. If the game's outcome differs, show the position before the move
+  // again so the actual outcome is what gets animated.
+  const shown = cg.state.pieces;
+  if (!samePosition(shown, before) && !samePosition(shown, after)) {
+    cg.state.animation.current = undefined;
+    cg.state.pieces = new Map(before);
+    cg.state.dom.redrawNow();
+  }
+  cg.state.lastMove = lastMove;
+  cg.state.check = undefined;
+  setAllPieces(cg, after);
+}
+
+function setAllPieces(cg: Api, pieces: Pieces): void {
+  const diff: PiecesDiff = new Map();
   for (let i = 0; i < NUM_SQUARES; i++) {
     const key = squareIndexToKey(i);
-    pieceDiff.set(key, undefined);
+    diff.set(key, pieces.get(key));
   }
+  cg.setPieces(diff);
+}
 
-  const currentPlayerPieces = nichess.allPiecesByPlayer(
-    nichess.currentPlayer()
-  );
-  for (let i = 0; i < currentPlayerPieces.length; i++) {
-    const cp = currentPlayerPieces[i];
-    const key = squareIndexToKey(cp.squareIndex);
-    if (cp.healthPoints <= 0) {
-      continue;
-    } else {
-      const p = {
-        role: nichessTypeToRole(cp.type),
-        color: nichessTypeToColor(cp.type),
-        healthPoints: cp.healthPoints,
-        abilityPoints: pieceTypeToAbilityPoints(cp.type),
-      };
-      pieceDiff.set(key, p);
-    }
+function samePosition(a: Pieces, b: Pieces): boolean {
+  if (a.size !== b.size) return false;
+  for (const [key, p] of a) {
+    const q = b.get(key);
+    if (
+      !q ||
+      q.role !== p.role ||
+      q.color !== p.color ||
+      q.healthPoints !== p.healthPoints
+    )
+      return false;
   }
-  const otherPlayerPieces = nichess.allPiecesByPlayer(
-    1 - nichess.currentPlayer()
-  );
-  for (let i = 0; i < otherPlayerPieces.length; i++) {
-    const cp = otherPlayerPieces[i];
-    const key = squareIndexToKey(cp.squareIndex);
-    if (cp.healthPoints <= 0) {
-      continue;
-    } else {
-      const p = {
-        role: nichessTypeToRole(cp.type),
-        color: nichessTypeToColor(cp.type),
-        healthPoints: cp.healthPoints,
-        abilityPoints: pieceTypeToAbilityPoints(cp.type),
-      };
-      pieceDiff.set(key, p);
-    }
-  }
-  cg.setPieces(pieceDiff);
+  return true;
 }
 
 export function possibleMoves(game: NichessApi): Map<Key, Key[]> {
