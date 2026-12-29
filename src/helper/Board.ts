@@ -1,5 +1,5 @@
 import type { Move, Piece } from 'chess.js';
-import type { Color, Key, Pieces, PiecesDiff } from 'nichessground/types';
+import type { Color, Key, Pieces, PiecesDiff, Role } from 'nichessground/types';
 import type { Threat } from '@/typings/Chessboard';
 import type { Api } from 'nichessground/api';
 import {
@@ -103,7 +103,7 @@ export function keyToSquareIndex(key: Key): number {
   return y * NUM_ROWS + x;
 }
 
-function nichessTypeToRole(pt: PieceType): string {
+function nichessTypeToRole(pt: PieceType): Role | undefined {
   switch (pt) {
     case PieceType.P1_KING:
       return 'king';
@@ -129,12 +129,10 @@ function nichessTypeToRole(pt: PieceType): string {
       return 'knight';
     case PieceType.P2_PAWN:
       return 'pawn';
-    default:
-      return 'error';
   }
 }
 
-function nichessTypeToColor(pt: PieceType): string {
+function nichessTypeToColor(pt: PieceType): Color | undefined {
   switch (pt) {
     case PieceType.P1_KING:
       return 'white';
@@ -160,8 +158,6 @@ function nichessTypeToColor(pt: PieceType): string {
       return 'black';
     case PieceType.P2_PAWN:
       return 'black';
-    default:
-      return 'error';
   }
 }
 
@@ -172,9 +168,12 @@ export function gamePieces(nichess: NichessApi): Pieces {
   for (const player of players) {
     for (const cp of nichess.allPiecesByPlayer(player)) {
       if (cp.healthPoints <= 0) continue;
+      const role = nichessTypeToRole(cp.type);
+      const color = nichessTypeToColor(cp.type);
+      if (!role || !color) continue;
       pieces.set(squareIndexToKey(cp.squareIndex), {
-        role: nichessTypeToRole(cp.type),
-        color: nichessTypeToColor(cp.type),
+        role,
+        color,
         healthPoints: cp.healthPoints,
         abilityPoints: pieceTypeToAbilityPoints(cp.type),
       });
